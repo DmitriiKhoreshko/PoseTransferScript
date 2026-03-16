@@ -1,0 +1,49 @@
+import bpy
+
+def toggle_copy_transforms():
+    # 1. Проверка выбора объектов
+    selected = bpy.context.selected_objects
+    active = bpy.context.active_object
+
+    if len(selected) != 2 or not active or active.type != 'ARMATURE':
+        print("Ошибка: Выделите Source, затем Target (через Shift)")
+        return
+
+    target_rig = active
+    source_rig = [obj for obj in selected if obj != active][0]
+
+    if source_rig.type != 'ARMATURE':
+        print("Ошибка: Оба объекта должны быть скелетами")
+        return
+
+    c_name = "Auto_CopyTransforms"
+
+    has_constraints = any(p_bone.constraints.get(c_name) for p_bone in target_rig.pose.bones)
+
+    bpy.ops.object.mode_set(mode='POSE')
+
+    if has_constraints:
+        # РЕЖИМ УДАЛЕНИЯ
+        for bone in target_rig.pose.bones:
+            cnt = bone.constraints.get(c_name)
+            if cnt:
+                bone.constraints.remove(cnt)
+        print(f"Связи удалены с {target_rig.name}")
+    else:
+        # РЕЖИМ СОЗДАНИЯ
+        count = 0
+        for bone in target_rig.pose.bones:
+            if bone.name in source_rig.pose.bones:
+                cnt = bone.constraints.new('COPY_TRANSFORMS')
+                cnt.name = c_name
+                cnt.target = source_rig
+                cnt.subtarget = bone.name
+                cnt.target_space = 'WORLD'
+                cnt.owner_space = 'WORLD'
+                count += 1
+        print(f"Связи созданы: {count} костей синхронизировано")
+
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+# Запуск основной функции
+toggle_copy_transforms()
